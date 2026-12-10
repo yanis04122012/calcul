@@ -51,6 +51,18 @@
     border-radius: 12px; padding: 8px 12px; font-family: inherit; font-weight: 600; cursor: pointer;
   }
 
+  /* Onglets du menu */
+  .tab-bar { display: flex; gap: 8px; flex-wrap: wrap; width: 100%; }
+  .tab-btn {
+    background: rgba(30, 41, 59, 0.78); border: 2px solid rgba(148, 163, 184, 0.22);
+    color: #cbd5e1; border-radius: 999px; padding: 9px 20px;
+    font-family: inherit; font-weight: 700; font-size: 14px; cursor: pointer; transition: 0.15s;
+  }
+  .tab-btn:hover { border-color: #38bdf8; color: #fff; }
+  .tab-btn.on { background: linear-gradient(135deg, #0ea5e9, #2563eb); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(14, 165, 233, 0.3); }
+  .tab-pane { display: none; flex-direction: column; gap: 14px; width: 100%; }
+  .tab-pane.on { display: flex; }
+
   /* Grille des modes */
   .sec-title { font-size: 18px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 8px; }
   .modes {
@@ -247,8 +259,15 @@
       </div>
     </div>
 
-    <div class="sec-title">🎮 Choisis ton mode de jeu</div>
-    <div class="modes">
+    <div class="tab-bar">
+      <button class="tab-btn on" data-tab="tabGames">🎮 Jeux</button>
+      <button class="tab-btn" data-tab="tabGarage">🚘 Garage</button>
+      <button class="tab-btn" data-tab="tabAch">🏅 Succès</button>
+    </div>
+
+    <div id="tabGames" class="tab-pane on">
+      <div class="sec-title">🎮 Choisis ton mode de jeu</div>
+      <div class="modes">
       <div class="mode-card featured" data-mode="powers">
         <span class="badge-new">NOUVEAU</span>
         <div>
@@ -297,27 +316,26 @@
           <button class="btn-play">Course</button>
         </div>
       </div>
-    </div>
-
-    <div class="garage-box">
-      <div class="garage-head">
-        <div class="sec-title">🚘 Garage &amp; Peinture (<span id="uiCarsCnt">35</span> voitures)</div>
-        <div class="colors" id="colorPicker"></div>
       </div>
-      <div class="cars-grid" id="carsGrid"></div>
     </div>
-  </div>
-</div>
 
-<!-- MODALE / PAGE DES SUCCÈS -->
-<div id="achModal" class="modal">
-  <div class="modal-card" style="max-width:620px;max-height:86vh;overflow-y:auto;text-align:left;">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-      <h2 style="font-size:22px;">🏅 Page des Succès (<span id="achDone">0</span>/<span id="achTotal">12</span>)</h2>
-      <button class="m-btn sec" id="btnCloseAch" style="padding:7px 14px;font-size:13px;">✕ Fermer</button>
+    <div id="tabGarage" class="tab-pane">
+      <div class="garage-box">
+        <div class="garage-head">
+          <div class="sec-title">🚘 Garage &amp; Peinture (<span id="uiCarsCnt">35</span> voitures)</div>
+          <div class="colors" id="colorPicker"></div>
+        </div>
+        <div class="cars-grid" id="carsGrid"></div>
+      </div>
     </div>
-    <p style="font-size:13px;color:#cbd5e1;">Débloque des succès en explorant la carte, en livrant des colis, en collectant des étoiles et en montant de niveau !</p>
-    <div id="achList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;"></div>
+
+    <div id="tabAch" class="tab-pane">
+      <div class="garage-box">
+        <div class="sec-title">🏅 Succès (<span id="achDone">0</span>/<span id="achTotal">12</span>)</div>
+        <p style="font-size:13px;color:#cbd5e1;">Débloque des succès en explorant la carte, en livrant des colis, en collectant des étoiles et en montant de niveau !</p>
+        <div id="achList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -636,6 +654,7 @@
   window.addEventListener('keydown', e => {
     const code = e.code;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+    if (e.repeat) return;
     if (code === 'ArrowUp' || code === 'KeyW') K.up = true;
     if (code === 'ArrowDown' || code === 'KeyS') K.dn = true;
     if (code === 'ArrowLeft' || code === 'KeyA') K.lt = true;
@@ -1691,11 +1710,25 @@
     });
   }
 
+  function showTab(tabId) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('on', b.dataset.tab === tabId));
+    ['tabGames', 'tabGarage', 'tabAch'].forEach(id => {
+      const el = $(id);
+      if (el) el.classList.toggle('on', id === tabId);
+    });
+  }
+
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.addEventListener('click', () => {
+      showTab(b.dataset.tab);
+      snd('coin');
+    });
+  });
+
   $('btnAch').onclick = () => {
     refreshHomeUI();
-    $('achModal').classList.add('on');
+    showTab('tabAch');
   };
-  $('btnCloseAch').onclick = () => $('achModal').classList.remove('on');
 
   $('btnSnd').onclick = () => {
     audioOn = !audioOn;
@@ -1900,6 +1933,14 @@
   }
   window.addEventListener('resize', resizeCanvas);
   resizeCanvas();
+
+  // Pause automatique quand l'onglet perd le focus (évite les collisions à reprise)
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && CUR && !PAUSED && !$('endModal').classList.contains('on')) {
+      PAUSED = true;
+      $('pauseModal').classList.add('on');
+    }
+  });
 
   // Définition claire et équilibrée des 5 super-pouvoirs
   const PW_DEFS = {
@@ -2308,7 +2349,7 @@
         });
 
         portals.forEach(pt => {
-          if (pt.cd > 0) { pt.cd--; return; }
+          if (pt.cd > 0 || overdriveT > 0) { if (pt.cd > 0) pt.cd--; return; }
           if (Math.hypot(c.x - pt.x, c.y - pt.y) < 58) {
             pt.cd = 720;
             launchMath();
@@ -2807,6 +2848,9 @@
         const l = order[i];
         const y = -140 - Math.random() * 120 - placed * 60;
         if (laneBlocked(l, y - 190, y + 190)) continue;
+        // Garantit toujours au moins une voie libre à l'approche du joueur
+        const freeAfter = [0, 1, 2, 3].filter(x => x !== l && !laneBlocked(x, -460, 40));
+        if (placed >= 1 && freeAfter.length === 0) continue;
         const tk = TRAFFIC_KINDS[Math.floor(Math.random() * TRAFFIC_KINDS.length)];
         obs.push({
           x: LANES[l],
@@ -3198,6 +3242,7 @@
     $('home').classList.remove('on');
     $('game').classList.add('on');
     resizeCanvas();
+    Object.keys(K).forEach(k => { K[k] = false; });
 
     const isPower = mode === 'powers';
     $('powerBar').classList.toggle('on', isPower);
